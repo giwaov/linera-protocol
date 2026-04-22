@@ -85,8 +85,7 @@ pub use crate::{
 pub const LINERA_SOL: &str = include_str!("../solidity/Linera.sol");
 pub const LINERA_TYPES_SOL: &str = include_str!("../solidity/LineraTypes.sol");
 
-/// The maximum length of a stream name.
-const MAX_STREAM_NAME_LEN: usize = 64;
+pub(crate) use linera_base::identifiers::MAX_STREAM_NAME_LEN;
 
 /// An implementation of [`UserContractModule`].
 #[derive(Clone)]

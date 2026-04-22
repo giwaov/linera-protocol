@@ -12,7 +12,7 @@ use std::{
 use allocative::Allocative;
 #[cfg(with_revm)]
 use alloy_primitives::{Address, B256};
-use anyhow::{anyhow, Context};
+use anyhow::{anyhow, ensure, Context};
 use async_graphql::{InputObject, SimpleObject};
 use custom_debug_derive::Debug;
 use derive_more::{Display, FromStr};
@@ -526,6 +526,9 @@ pub struct ModuleId<Abi = (), Parameters = (), InstantiationArgument = ()> {
     phantom: PhantomData<(Abi, Parameters, InstantiationArgument)>,
 }
 
+/// Maximum byte length of a [`StreamName`]. Enforced during deserialization and parsing.
+pub const MAX_STREAM_NAME_LEN: usize = 64;
+
 /// The name of an event stream.
 #[derive(
     Clone,
@@ -536,7 +539,6 @@ pub struct ModuleId<Abi = (), Parameters = (), InstantiationArgument = ()> {
     PartialEq,
     PartialOrd,
     Serialize,
-    Deserialize,
     WitLoad,
     WitStore,
     WitType,
@@ -547,6 +549,23 @@ pub struct StreamName(
     #[debug(with = "hex_debug")]
     pub Vec<u8>,
 );
+
+impl<'de> Deserialize<'de> for StreamName {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let bytes = serde_bytes::ByteBuf::deserialize(deserializer)?;
+        let vec = bytes.into_vec();
+        if vec.len() > MAX_STREAM_NAME_LEN {
+            return Err(serde::de::Error::custom(format!(
+                "stream name too long: {} bytes (max {MAX_STREAM_NAME_LEN})",
+                vec.len()
+            )));
+        }
+        Ok(StreamName(vec))
+    }
+}
 
 impl<T> From<T> for StreamName
 where
@@ -568,6 +587,11 @@ impl std::str::FromStr for StreamName {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let vec = hex::decode(s)?;
+        ensure!(
+            vec.len() <= MAX_STREAM_NAME_LEN,
+            "stream name too long: {} bytes (max {MAX_STREAM_NAME_LEN})",
+            vec.len()
+        );
         Ok(StreamName(vec))
     }
 }
