@@ -2038,7 +2038,19 @@ fn init_tracing(options: &Options) {
     linera_base::tracing::init(&options.command.log_file_name());
 }
 
+fn configure_colors() {
+    use std::env;
+    let no_color = env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty());
+    let clicolor_zero = env::var("CLICOLOR").ok().as_deref() == Some("0");
+    if no_color || clicolor_zero {
+        colored::control::set_override(false);
+    } else if env::var("CLICOLOR_FORCE").ok().as_deref() == Some("1") {
+        colored::control::set_override(true);
+    }
+}
+
 fn main() -> anyhow::Result<process::ExitCode> {
+    configure_colors();
     let options = Options::init();
     let mut runtime = if options.common.tokio_threads == Some(1) {
         tokio::runtime::Builder::new_current_thread()
